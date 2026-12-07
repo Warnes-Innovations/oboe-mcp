@@ -624,6 +624,10 @@ append_path_export() {
 }
 
 install_cli_shim() {
+    # The freedesktop XDG Base Directory Spec does not define a variable for
+    # executables; it only names $HOME/.local/bin in prose. Honor XDG_BIN_HOME
+    # as a non-standard override (some tools like systemd use it), but default
+    # to the spec-recommended ~/.local/bin.
     local bin_dir="${XDG_BIN_HOME:-$HOME/.local/bin}"
     bin_dir="${bin_dir%/}"   # strip a trailing slash so PATH membership test is stable
     local shim_path="$bin_dir/oboe-cli"
