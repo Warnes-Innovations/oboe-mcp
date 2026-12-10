@@ -25,7 +25,7 @@ Process multiple items sequentially with priority scoring, dependency analysis, 
 
 Prefer the `oboe-mcp` MCP tools for `.github/oboe_sessions/` state.
 Do not read or write session JSON directly when the MCP tools can perform the operation.
-If `oboe-mcp` is unavailable, stop and surface the blocker instead of silently falling back.
+If `oboe-mcp` is unavailable, fall back to `oboe-cli` (`oboe-cli` if installed, otherwise `uvx --from oboe-mcp oboe-cli`; it needs Python 3.10 or newer, so on a host whose `python3` is older use `uvx` or a venv) and say you did. Every MCP operation below has a CLI subcommand (`oboe-cli --help`). Use `--base-dir` to choose where `.github/oboe_sessions/` lives, and keep it out of a public-bound repo's tree. Never fall back to editing session JSON directly.
 
 ## Key Operations
 
