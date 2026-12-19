@@ -1,0 +1,11 @@
+{
+  "layer_name": "oboe-mcp",
+  "order": 50,
+  "description": "Oboe MCP — One-By-One review session tooling. Contributes the one-by-one skill; installed as a dependency by agent-config setup.sh and auto-discovered as a layer for skill linking.",
+  "commands": null,
+  "skills": "templates/agent-setup/copilot/skills",
+  "agents": null,
+  "settings": null,
+  "mcp": null,
+  "fragments": null
+}
