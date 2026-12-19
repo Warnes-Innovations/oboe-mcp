@@ -4,10 +4,6 @@
         "dry-run-pypi-release": "resourceFilename == CHANGELOG.md || resourceFilename == README.md || resourceFilename == pyproject.toml || resourcePath =~ /.*\\.github\\/workflows\\/.*/",
         "triage-release-blockers": "resourceFilename == pyproject.toml || resourceFilename == CHANGELOG.md || resourcePath =~ /.*\\.github\\/workflows\\/.*/ || resourcePath =~ /.*tests\\/.*/"
     },
-    "chat.tools.terminal.autoApprove": {
-        "/Users/warnes/src/oboe-mcp/.venv/bin/python": true
-    },
-    "python.defaultInterpreterPath": "/Users/warnes/src/oboe-mcp/.venv/bin/python",
     "python.analysis.extraPaths": [
         "src"
     ],
