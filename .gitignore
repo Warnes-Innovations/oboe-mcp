@@ -6,6 +6,9 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+# Captured pytest output is a local throwaway, not a tracked artifact.
+pytest_output.txt
+pytest_output*.txt
 .github/obo_sessions/**
 /tmp/
 
