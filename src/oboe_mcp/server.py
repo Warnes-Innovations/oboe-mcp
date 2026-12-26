@@ -51,6 +51,7 @@ from oboe_mcp.session import (
     mark_skip,
     merge_items,
     oboe_sessions_dir,
+    sessions_dir_override,
     reindex,
     set_approval,
     session_status,
@@ -258,9 +259,10 @@ def _resolve(session_file: str, base_dir: str | None = None) -> Path:
     p = Path(session_file)
     if p.is_absolute():
         return p
-    if base_dir:
-        _validate_base_dir(base_dir)
-        sessions_dir = oboe_sessions_dir(base_dir)
+    if base_dir or sessions_dir_override() is not None:
+        if base_dir:
+            _validate_base_dir(base_dir)
+        sessions_dir = oboe_sessions_dir(base_dir or None)
         # Defensive: if session_file is already a path under sessions_dir, don't join again
         session_path = Path(session_file)
         if session_path.parent == sessions_dir:
@@ -381,7 +383,7 @@ def oboe_reindex(base_dir: str, write: bool = True) -> str:
     sessions_dir = oboe_sessions_dir(base_dir)
     if not sessions_dir.exists():
         return json.dumps(
-            {"sessions": [], "message": "No oboe_sessions directory found"}
+            {"sessions": [], "message": f"No session directory found: {sessions_dir}"}
         )
 
     return json.dumps(reindex(sessions_dir, write=write), indent=2)
@@ -413,7 +415,7 @@ def oboe_list_sessions(
     sessions_dir = oboe_sessions_dir(base_dir)
     if not sessions_dir.exists():
         return json.dumps(
-            {"sessions": [], "message": "No oboe_sessions directory found"}
+            {"sessions": [], "message": f"No session directory found: {sessions_dir}"}
         )
 
     rows = list_sessions(sessions_dir, status_filter=status_filter)
@@ -1121,7 +1123,9 @@ def oboe_trim_sessions(
 
     Args:
         base_dir: Project root directory (sessions live in
-                  .github/oboe_sessions/ under this path)
+                  .github/oboe_sessions/ under this path).  When
+                  OBOE_SESSIONS_DIR is set it is only validated, and sessions
+                  are deleted from that shared directory regardless of project.
         before: ISO-8601 datetime string, or 'now' to delete all matching
                 sessions. Sessions created before this timestamp are deleted.
                 Omit to match any age.
@@ -1134,6 +1138,7 @@ def oboe_trim_sessions(
         dry_run: If true, report what would be deleted without deleting.
     """
     try:
+        _validate_base_dir(base_dir)
         sessions_dir = oboe_sessions_dir(Path(base_dir))
         sf = None if status_filter == "any" else status_filter
         result = trim_sessions(

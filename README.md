@@ -44,7 +44,7 @@ Installing `oboe-mcp` also installs `oboe-cli`, a human-friendly command-line
 companion for the same session files the MCP tools operate on.
 
 ```bash
-oboe-cli [--session SESSION] [--base-dir DIR] COMMAND [ARGS...]
+oboe-cli [--session SESSION] [--base-dir DIR] [--sessions-dir DIR] COMMAND [ARGS...]
 ```
 
 Global options:
@@ -52,11 +52,31 @@ Global options:
 | Option | Description |
 | ------ | ----------- |
 | `--session SESSION`, `-s` | Session filename (e.g. `session_20260411_120000.json`) or absolute path |
-| `--base-dir DIR`, `-b` | Project root containing `.github/oboe_sessions/` (defaults to CWD detection) |
+| `--base-dir DIR`, `-b` | Project root containing `.github/oboe_sessions/` (defaults to CWD detection); not used when a sessions directory override is set |
+| `--sessions-dir DIR` | Directory holding the session files; overrides `OBOE_SESSIONS_DIR` and `--base-dir` |
 
 **Base-dir auto-detection**: when `--base-dir` is omitted, `oboe-cli` uses the
 current working directory if it contains a `.github/oboe_sessions/` folder,
 otherwise it falls back to the working directory as-is.
+
+**Keeping sessions outside the repository**: set `OBOE_SESSIONS_DIR` (or pass
+`--sessions-dir`) to store session files, `index.json` and the lock file in a
+directory of your choice, for example one outside the git repository so session
+files are never committed. Precedence is `--sessions-dir`, then
+`OBOE_SESSIONS_DIR`, then `<base-dir>/.github/oboe_sessions`. When an override
+is in effect, `--base-dir` (and the MCP tools' `base_dir`) no longer selects the
+directory; the MCP tools still accept it, and `oboe_create` and `oboe_trim_sessions` still require it to exist, so existing callers keep working. An
+empty or whitespace-only `OBOE_SESSIONS_DIR` is treated as unset, `~` is
+expanded, and a relative path is resolved against the working directory. The
+variable must be present in the environment of the MCP server process as well.
+Prefer an absolute path: a relative one resolves against whichever directory the
+process happens to run in. Sessions already in a project's
+`.github/oboe_sessions/` are not shown while an override is set. All projects
+that share one override directory share its `index.json`, lock, session names,
+and the `reindex`, `trim-sessions` and active-session commands, so use one directory per
+project unless that sharing is wanted. An empty `--sessions-dir` is an error.
+`oboe-mcp migrate` is unaffected: it renames the legacy `.github/obo_sessions`
+directory inside a project and does not read this setting.
 
 ### Commands
 
@@ -201,8 +221,8 @@ Common pairings:
 
 Session files are shared state. The MCP server, `oboe-cli`, a second editor
 window, and any script you run can all reach the same
-`.github/oboe_sessions/` directory at once, so every operation takes a
-cross-process lock over that directory.
+session directory (`.github/oboe_sessions/` by default) at once, so every
+operation takes a cross-process lock over that directory.
 
 **What you get:**
 

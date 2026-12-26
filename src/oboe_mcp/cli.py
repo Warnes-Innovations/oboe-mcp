@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +43,7 @@ from oboe_mcp.session import (
     mark_in_progress,
     mark_skip,
     merge_items,
+    SESSIONS_DIR_ENV,
     oboe_sessions_dir,
     reindex,
     resolve_base_dir,
@@ -207,14 +209,27 @@ def _print_session_status(stats: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _get_sessions_dir(base_dir: str | None) -> Path:
-    """Resolve .github/oboe_sessions using base_dir or CWD detection."""
+    """Resolve the session directory: OBOE_SESSIONS_DIR, else via base_dir/CWD."""
     return oboe_sessions_dir(resolve_base_dir(base_dir))
+
+
+def _warn_if_default_sessions_hidden(base_dir: str | None, sessions_dir: Path) -> None:
+    """Say so when an override hides sessions that sit in the default location."""
+    default = resolve_base_dir(base_dir) / ".github" / "oboe_sessions"
+    if default.resolve() == sessions_dir or not default.is_dir():
+        return
+    hidden = len(list(default.glob("session_*.json")))
+    if hidden:
+        print(
+            f"Note: {hidden} session(s) in {default} are not shown because "
+            f"{SESSIONS_DIR_ENV} / --sessions-dir is set.",
+            file=sys.stderr,
+        )
 
 
 def _get_session_file(session: str, base_dir: str | None) -> Path:
     """Resolve a session filename or path to an absolute Path."""
-    sessions_dir = _get_sessions_dir(base_dir)
-    return resolve_session_file(session, sessions_dir.parent.parent)
+    return resolve_session_file(session, resolve_base_dir(base_dir))
 
 
 # ---------------------------------------------------------------------------
@@ -227,9 +242,10 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Manage OBO (One-By-One) session files.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "Session directory resolution (--base-dir omitted):\n"
-            "  1. CWD if it contains .github/oboe_sessions/\n"
-            "  2. CWD as fallback\n"
+            "Session directory resolution:\n"
+            "  1. --sessions-dir, else $OBOE_SESSIONS_DIR (--base-dir ignored)\n"
+            "  2. --base-dir/.github/oboe_sessions/\n"
+            "  3. CWD/.github/oboe_sessions/ (--base-dir omitted)\n"
         ),
     )
     parser.add_argument(
@@ -245,7 +261,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "--base-dir", "-b",
         metavar="DIR",
         default=None,
-        help="Project root for .github/oboe_sessions/ (overrides CWD detection)",
+        help=("Project root for .github/oboe_sessions/ (overrides CWD detection); "
+              "not used when --sessions-dir or $OBOE_SESSIONS_DIR is set"),
+    )
+
+    parser.add_argument(
+        "--sessions-dir",
+        metavar="DIR",
+        default=None,
+        help=(
+            "Directory holding the session files, e.g. outside the git "
+            "repository (overrides $OBOE_SESSIONS_DIR and --base-dir)"
+        ),
     )
 
     lock_group = parser.add_argument_group(
@@ -582,8 +609,9 @@ def _require_session(args: argparse.Namespace, parser: argparse.ArgumentParser) 
 
 def _cmd_sessions(args: argparse.Namespace, _parser: argparse.ArgumentParser) -> int:
     sessions_dir = _get_sessions_dir(args.base_dir)
+    _warn_if_default_sessions_hidden(args.base_dir, sessions_dir)
     if not sessions_dir.exists():
-        print("No .github/oboe_sessions directory found.")
+        print(f"No session directory found: {sessions_dir}")
         return 0
     status_filter = "active" if getattr(args, "active", False) else getattr(args, "status", None)
     rows = list_sessions(sessions_dir, status_filter=status_filter)
@@ -593,8 +621,9 @@ def _cmd_sessions(args: argparse.Namespace, _parser: argparse.ArgumentParser) ->
 
 def _cmd_reindex(args: argparse.Namespace, _parser: argparse.ArgumentParser) -> int:
     sessions_dir = _get_sessions_dir(args.base_dir)
+    _warn_if_default_sessions_hidden(args.base_dir, sessions_dir)
     if not sessions_dir.exists():
-        print("No .github/oboe_sessions directory found.")
+        print(f"No session directory found: {sessions_dir}")
         return 0
 
     check_only = getattr(args, "check", False)
@@ -745,8 +774,9 @@ def _cmd_cancel_session(args: argparse.Namespace, parser: argparse.ArgumentParse
 
 def _cmd_trim_sessions(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     sessions_dir = _get_sessions_dir(args.base_dir)
+    _warn_if_default_sessions_hidden(args.base_dir, sessions_dir)
     if not sessions_dir.exists():
-        print("No .github/oboe_sessions directory found.")
+        print(f"No session directory found: {sessions_dir}")
         return 0
 
     trim_status = getattr(args, "trim_status", "completed")
@@ -1069,6 +1099,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 1
 
+    if args.sessions_dir is not None:
+        if not args.sessions_dir.strip():
+            # Applying a blank value would silently discard an inherited
+            # OBOE_SESSIONS_DIR and fall back to the in-repository default.
+            print("❌ --sessions-dir must not be empty", file=sys.stderr)
+            return 1
+        # Process-wide, like the lock policy; wins over an inherited env value.
+        os.environ[SESSIONS_DIR_ENV] = args.sessions_dir
+
     try:
         _apply_lock_policy(args)
     except ValueError as exc:
@@ -1082,6 +1121,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"❌ Session file not found: {fname}", file=sys.stderr)
         return 1
     except LockError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
         print(f"❌ {exc}", file=sys.stderr)
         return 1
     except (ValueError, KeyError) as exc:

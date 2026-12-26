@@ -9,10 +9,12 @@ OBO Session business logic — ported from oboe_helper.py.
 
 All public functions operate on Path objects or string paths.
 session_file parameters accept an absolute path or a filename
-relative to {base_dir}/.github/oboe_sessions/.
+relative to {base_dir}/.github/oboe_sessions/, or to the directory named by
+OBOE_SESSIONS_DIR when that is set.
 """
 
 import json
+import os
 import re
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -69,10 +71,35 @@ _VALID_SESSION_STATUSES = {"active", "paused", "completed", "cancelled"}
 # Path helpers
 # ---------------------------------------------------------------------------
 
-def oboe_sessions_dir(base_dir: str | Path) -> Path:
-    """Return the .github/oboe_sessions directory for a given base dir.
-    If base_dir already ends with .github/oboe_sessions, return as-is.
+SESSIONS_DIR_ENV = "OBOE_SESSIONS_DIR"
+
+
+def sessions_dir_override() -> Path | None:
+    """Return the directory named by ``OBOE_SESSIONS_DIR``, or None if unset.
+
+    An empty or whitespace-only value counts as unset.  ``~`` is expanded and
+    a relative path is resolved against the current working directory.
     """
+    raw = os.environ.get(SESSIONS_DIR_ENV, "").strip()
+    if not raw:
+        return None
+    return Path(raw).expanduser().resolve()
+
+
+def oboe_sessions_dir(base_dir: str | Path | None = None) -> Path:
+    """Return the session directory.
+
+    ``OBOE_SESSIONS_DIR`` wins when set, and *base_dir* is then not used.
+    Otherwise this is ``<base_dir>/.github/oboe_sessions``; if base_dir
+    already ends with .github/oboe_sessions, return as-is.
+    """
+    override = sessions_dir_override()
+    if override is not None:
+        return override
+    if base_dir is None:
+        raise ValueError(
+            f"base_dir is required when {SESSIONS_DIR_ENV} is not set"
+        )
     p = Path(base_dir).resolve()
     if p.name == "oboe_sessions" and p.parent.name == ".github":
         return p
@@ -113,12 +140,13 @@ def resolve_session_file(
 
     Accepts:
     - An absolute path (returned as-is after resolving)
-    - A bare filename → resolved relative to base_dir/.github/oboe_sessions/
+    - A bare filename → resolved relative to the session directory
+      (``OBOE_SESSIONS_DIR`` if set, else base_dir/.github/oboe_sessions/)
     """
     p = Path(session_file)
     if p.is_absolute():
         return p.resolve()
-    if base_dir is not None:
+    if base_dir is not None or sessions_dir_override() is not None:
         return (oboe_sessions_dir(base_dir) / p).resolve()
     # Caller must pass an absolute path if base_dir is None
     raise ValueError(
