@@ -546,6 +546,7 @@ The installer:
 - asks whether to install shared workflow instructions at the user level when supported or into a target project
 - writes the `oboe-mcp` MCP server entry into each client's real config file
 - installs the packaged OBO instructions, prompt, and skill files into the matching destination
+- installs an `oboe-cli` launcher shim into `~/.local/bin` (honoring `XDG_BIN_HOME`) so `oboe-cli` is available on `PATH`; offers to add that directory to `PATH` in your shell rc file if it is not already there
 - explains what it is changing and makes timestamped backups before it updates existing files
 
 The automated installer uses the current checkout path in `uvx --from ...`, so it is best when you are installing from a local clone of this repository.
