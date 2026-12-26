@@ -16,6 +16,20 @@ The format is based on Keep a Changelog and this project uses Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- `OBOE_SESSIONS_DIR` environment variable and `oboe-cli --sessions-dir` flag
+  relocate the session directory (session files, `index.json`, lock file).
+  Precedence: flag, then variable, then `<base_dir>/.github/oboe_sessions`.
+  Default behaviour is unchanged when neither is set.
+
+### Changed
+
+- `oboe_trim_sessions` now rejects a `base_dir` that does not exist, like the
+  other tools that take it.
+- "No session directory found" messages name the directory that was checked.
+- `oboe-cli --sessions-dir` with an empty value is an error.
+
 ## [0.4.0] - 2026-08-04
 
 This release is almost entirely defect repair, and the defects share a shape:
